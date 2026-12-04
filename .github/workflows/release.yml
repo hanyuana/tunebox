@@ -75,3 +75,38 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload v0.1.0 src-tauri/TuneBox-v0.1.0-android-arm64.apk --clobber || true
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build Standalone Windows Binary (Static WebView2Loader)
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          cargo build --release --bin tunebox
+          New-Item -ItemType Directory -Force -Path "../dist_win" | Out-Null
+          Copy-Item "target/release/tunebox.exe" "../dist_win/tunebox.exe" -Force
+          Compress-Archive -Path "../dist_win/tunebox.exe","../README.md","../LICENSE" -DestinationPath "../dist_win/TuneBox-v0.1.0-windows-x64-portable.zip" -Force
+          Get-Item "../dist_win/*" | Select-Object Name, Length
+
+      - name: Upload Windows Standalone Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TuneBox-v0.1.0-windows-x64-standalone
+          path: |
+            dist_win/tunebox.exe
+            dist_win/TuneBox-v0.1.0-windows-x64-portable.zip
+
+      - name: Attach Standalone Windows Binary to GitHub Release v0.1.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          gh release upload v0.1.0 dist_win/tunebox.exe dist_win/TuneBox-v0.1.0-windows-x64-portable.zip --clobber || true
